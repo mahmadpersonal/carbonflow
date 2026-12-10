@@ -2,13 +2,15 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { normalizeOpenAIModel } from '../src/lib/deterministicAnalysis.ts';
 import { buildHistoricalProjects } from '../src/lib/historicalProjects.ts';
 import type { CarbonProject, IntegrationSettings, UserProfile } from '../src/types/carbonflow.ts';
 
 const DB_DIR = path.resolve(process.cwd(), '.carbonflow_db');
 fs.mkdirSync(DB_DIR, { recursive: true });
 const DB_PATH = path.resolve(DB_DIR, 'carbonflow.sqlite');
-if (!DB_PATH.startsWith(DB_DIR + path.sep)) {
+const MASTER_KEY_PATH = path.resolve(DB_DIR, '.master.key');
+if (!DB_PATH.startsWith(DB_DIR + path.sep) || !MASTER_KEY_PATH.startsWith(DB_DIR + path.sep)) {
   throw new Error('Invalid database file path.');
 }
 
@@ -21,7 +23,54 @@ const SUPERUSER_SCRYPT_HASH =
 
 const globalDbHolder = globalThis as typeof globalThis & {
   __cfSqliteDb?: DatabaseSync;
+  __cfMasterCipherKey?: Buffer;
 };
+
+function getMasterCipherKey(): Buffer {
+  if (globalDbHolder.__cfMasterCipherKey) {
+    return globalDbHolder.__cfMasterCipherKey;
+  }
+
+  let rawSecret = process.env['SESSION_SECRET']?.trim() || '';
+  if (!rawSecret) {
+    if (fs.existsSync(MASTER_KEY_PATH)) {
+      rawSecret = fs.readFileSync(MASTER_KEY_PATH, 'utf8').trim();
+    }
+    if (!rawSecret) {
+      rawSecret = crypto.randomBytes(32).toString('hex');
+      fs.writeFileSync(MASTER_KEY_PATH, rawSecret, { encoding: 'utf8', mode: 0o600 });
+    }
+  }
+
+  const key = crypto.createHash('sha256').update(rawSecret, 'utf8').digest();
+  globalDbHolder.__cfMasterCipherKey = key;
+  return key;
+}
+
+function encryptSecret(plaintext: string): string {
+  const key = getMasterCipherKey();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const authTag = cipher.getAuthTag();
+  return `${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted.toString('hex')}`;
+}
+
+function decryptSecret(payload: string): string | null {
+  try {
+    const parts = payload.split(':');
+    if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return null;
+    const iv = Buffer.from(parts[0], 'hex');
+    const authTag = Buffer.from(parts[1], 'hex');
+    const ciphertext = Buffer.from(parts[2], 'hex');
+    const key = getMasterCipherKey();
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAuthTag(authTag);
+    return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+  } catch {
+    return null;
+  }
+}
 
 function getDb(): DatabaseSync {
   if (globalDbHolder.__cfSqliteDb) {
@@ -58,6 +107,14 @@ function getDb(): DatabaseSync {
     CREATE TABLE IF NOT EXISTS settings (
       uid TEXT PRIMARY KEY,
       data_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS openai_keys (
+      uid TEXT PRIMARY KEY,
+      encrypted_key TEXT NOT NULL,
+      masked_key TEXT NOT NULL,
+      model TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
 
@@ -452,4 +509,89 @@ export function updateDbSettings(
      ON CONFLICT(uid) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at`,
   ).run(uid, JSON.stringify(next), updatedAt);
   return next;
+}
+
+export interface StoredDbOpenAIConfig {
+  apiKey: string;
+  maskedKey: string;
+  model: string;
+  updatedAt: string;
+}
+
+export function saveDbOpenAIKey(
+  uid: string,
+  apiKey: string,
+  maskedKey: string,
+  rawModel: string,
+): StoredDbOpenAIConfig {
+  const db = getDb();
+  const model = normalizeOpenAIModel(rawModel);
+  const encryptedKey = encryptSecret(apiKey);
+  const updatedAt = new Date().toISOString();
+
+  db.prepare(
+    `INSERT INTO openai_keys (uid, encrypted_key, masked_key, model, updated_at)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(uid) DO UPDATE SET
+       encrypted_key = excluded.encrypted_key,
+       masked_key = excluded.masked_key,
+       model = excluded.model,
+       updated_at = excluded.updated_at`,
+  ).run(uid, encryptedKey, maskedKey, model, updatedAt);
+
+  updateDbSettings(uid, {
+    openaiConnected: true,
+    openaiMaskedKey: maskedKey,
+    openaiModel: model,
+  });
+
+  return { apiKey, maskedKey, model, updatedAt };
+}
+
+export function getDbOpenAIKey(uid: string): StoredDbOpenAIConfig | null {
+  const db = getDb();
+  const row = db
+    .prepare('SELECT encrypted_key, masked_key, model, updated_at FROM openai_keys WHERE uid = ?')
+    .get(uid) as
+    | {
+        encrypted_key: string;
+        masked_key: string;
+        model: string;
+        updated_at: string;
+      }
+    | undefined;
+
+  if (!row) return null;
+  const apiKey = decryptSecret(row.encrypted_key);
+  if (!apiKey) return null;
+
+  return {
+    apiKey,
+    maskedKey: row.masked_key,
+    model: normalizeOpenAIModel(row.model),
+    updatedAt: row.updated_at,
+  };
+}
+
+export function updateDbOpenAIModel(uid: string, rawModel: string): IntegrationSettings {
+  const db = getDb();
+  const model = normalizeOpenAIModel(rawModel);
+  const updatedAt = new Date().toISOString();
+
+  db.prepare('UPDATE openai_keys SET model = ?, updated_at = ? WHERE uid = ?').run(
+    model,
+    updatedAt,
+    uid,
+  );
+
+  return updateDbSettings(uid, { openaiModel: model });
+}
+
+export function deleteDbOpenAIKey(uid: string): void {
+  const db = getDb();
+  db.prepare('DELETE FROM openai_keys WHERE uid = ?').run(uid);
+  updateDbSettings(uid, {
+    openaiConnected: false,
+    openaiMaskedKey: '',
+  });
 }

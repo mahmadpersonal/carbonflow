@@ -16,11 +16,23 @@ import {
 import type { User } from 'firebase/auth';
 import {
   getLocalSessionToken,
+  getLocalSessionUser,
   notifyLocalProjectsChanged,
   subscribeLocalProjectsChanged,
 } from './authSession.ts';
 import { OperationType, db, handleFirestoreError } from './firebase.ts';
 import { buildHistoricalProjects } from './historicalProjects.ts';
+import {
+  decodeViteSessionUid,
+  isViteSessionToken,
+  viteCreateProject,
+  viteDeleteProject,
+  viteGetBootstrap,
+  viteListProjects,
+  viteUpdateProfile,
+  viteUpdateProject,
+  viteUpdateSettings,
+} from './viteFallbackEngine.ts';
 import type {
   CarbonProject,
   ConfirmedForecast,
@@ -35,6 +47,12 @@ import type {
 
 function sanitizeId(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 128);
+}
+
+function getActiveViteUid(): string | null {
+  const token = getLocalSessionToken();
+  if (!isViteSessionToken(token)) return null;
+  return decodeViteSessionUid(token);
 }
 
 async function apiWorkspaceFetch<T>(
@@ -61,6 +79,12 @@ async function apiWorkspaceFetch<T>(
 }
 
 export async function ensureUserProfile(user: User): Promise<UserProfile> {
+  const viteUid = getActiveViteUid();
+  if (viteUid) {
+    const email = getLocalSessionUser()?.email || user.email || '';
+    return viteGetBootstrap(viteUid, email).profile;
+  }
+
   if (getLocalSessionToken()) {
     const data = await apiWorkspaceFetch<{ profile: UserProfile }>('/api/workspace/bootstrap');
     return data.profile;
@@ -135,6 +159,12 @@ export async function updateUserProfile(
   uid: string,
   updates: { displayName?: string; companyName?: string; roleTitle?: string; teamStatus?: string },
 ): Promise<void> {
+  const viteUid = getActiveViteUid();
+  if (viteUid) {
+    viteUpdateProfile(viteUid, updates);
+    return;
+  }
+
   if (getLocalSessionToken()) {
     await apiWorkspaceFetch('/api/workspace/profile', {
       method: 'PATCH',
@@ -167,6 +197,12 @@ export async function updateUserProfile(
 }
 
 export async function getIntegrationSettings(uid: string): Promise<IntegrationSettings | null> {
+  const viteUid = getActiveViteUid();
+  if (viteUid) {
+    const email = getLocalSessionUser()?.email || '';
+    return viteGetBootstrap(viteUid, email).settings;
+  }
+
   if (getLocalSessionToken()) {
     const data = await apiWorkspaceFetch<{ settings: IntegrationSettings }>('/api/workspace/bootstrap');
     return data.settings;
@@ -199,6 +235,12 @@ export async function saveIntegrationSettings(
     >
   >,
 ): Promise<void> {
+  const viteUid = getActiveViteUid();
+  if (viteUid) {
+    viteUpdateSettings(viteUid, updates);
+    return;
+  }
+
   if (getLocalSessionToken()) {
     await apiWorkspaceFetch('/api/workspace/settings', {
       method: 'PATCH',
@@ -251,6 +293,25 @@ export function subscribeUserProjects(
   onData: (projects: CarbonProject[]) => void,
   onError: (err: Error) => void,
 ): Unsubscribe {
+  const viteUid = getActiveViteUid();
+  if (viteUid) {
+    let active = true;
+    const loadVite = () => {
+      try {
+        const list = viteListProjects(viteUid);
+        if (active) onData(list);
+      } catch (err) {
+        if (active) onError(err instanceof Error ? err : new Error(String(err)));
+      }
+    };
+    loadVite();
+    const unsub = subscribeLocalProjectsChanged(loadVite);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }
+
   if (getLocalSessionToken()) {
     let active = true;
     const load = async () => {
@@ -305,6 +366,17 @@ export async function createProject(params: {
   location?: string;
   projectType?: string;
 }): Promise<string> {
+  const viteUid = getActiveViteUid();
+  if (viteUid) {
+    const project = viteCreateProject(viteUid, {
+      name: params.name,
+      location: params.location || '',
+      projectType: params.projectType || '',
+    });
+    notifyLocalProjectsChanged();
+    return project.id;
+  }
+
   if (getLocalSessionToken()) {
     const data = await apiWorkspaceFetch<{ project: CarbonProject }>('/api/workspace/projects', {
       method: 'POST',
@@ -345,6 +417,20 @@ export async function updateProjectDocumentRecord(params: {
   manualRevenuePricing?: ManualRevenuePricing;
   status: ProjectStatus;
 }): Promise<void> {
+  const viteUid = getActiveViteUid();
+  if (viteUid) {
+    viteUpdateProject(viteUid, sanitizeId(params.projectId), {
+      documents: params.documents,
+      ...(params.manualRevenuePricing !== undefined
+        ? { manualRevenuePricing: params.manualRevenuePricing }
+        : {}),
+      status: params.status,
+      lastError: '',
+    });
+    notifyLocalProjectsChanged();
+    return;
+  }
+
   if (getLocalSessionToken()) {
     await apiWorkspaceFetch(`/api/workspace/projects/${sanitizeId(params.projectId)}`, {
       method: 'PATCH',
@@ -383,6 +469,17 @@ export async function saveProjectExtractedDraft(params: {
   projectId: string;
   extractedDraft: ExtractedDraft;
 }): Promise<void> {
+  const viteUid = getActiveViteUid();
+  if (viteUid) {
+    viteUpdateProject(viteUid, sanitizeId(params.projectId), {
+      extractedDraft: params.extractedDraft,
+      status: 'pending_review',
+      lastError: '',
+    });
+    notifyLocalProjectsChanged();
+    return;
+  }
+
   if (getLocalSessionToken()) {
     await apiWorkspaceFetch(`/api/workspace/projects/${sanitizeId(params.projectId)}`, {
       method: 'PATCH',
@@ -414,6 +511,16 @@ export async function saveProjectAnalysisError(params: {
   projectId: string;
   errorMessage: string;
 }): Promise<void> {
+  const viteUid = getActiveViteUid();
+  if (viteUid) {
+    viteUpdateProject(viteUid, sanitizeId(params.projectId), {
+      status: 'analysis_failed',
+      lastError: params.errorMessage.slice(0, 500),
+    });
+    notifyLocalProjectsChanged();
+    return;
+  }
+
   if (getLocalSessionToken()) {
     await apiWorkspaceFetch(`/api/workspace/projects/${sanitizeId(params.projectId)}`, {
       method: 'PATCH',
@@ -444,6 +551,18 @@ export async function saveConfirmedProjectForecast(params: {
   confirmedForecast: ConfirmedForecast;
   extractedDraft: ExtractedDraft;
 }): Promise<void> {
+  const viteUid = getActiveViteUid();
+  if (viteUid) {
+    viteUpdateProject(viteUid, sanitizeId(params.projectId), {
+      confirmedForecast: params.confirmedForecast,
+      extractedDraft: params.extractedDraft,
+      status: 'forecast_ready',
+      lastError: '',
+    });
+    notifyLocalProjectsChanged();
+    return;
+  }
+
   if (getLocalSessionToken()) {
     await apiWorkspaceFetch(`/api/workspace/projects/${sanitizeId(params.projectId)}`, {
       method: 'PATCH',
@@ -474,6 +593,13 @@ export async function saveConfirmedProjectForecast(params: {
 }
 
 export async function deleteProjectRecord(projectId: string): Promise<void> {
+  const viteUid = getActiveViteUid();
+  if (viteUid) {
+    viteDeleteProject(viteUid, sanitizeId(projectId));
+    notifyLocalProjectsChanged();
+    return;
+  }
+
   if (getLocalSessionToken()) {
     await apiWorkspaceFetch(`/api/workspace/projects/${sanitizeId(projectId)}`, {
       method: 'DELETE',

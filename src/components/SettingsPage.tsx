@@ -12,9 +12,19 @@ import {
   Unplug,
 } from 'lucide-react';
 import { motion } from 'motion/react';
+import { OPENAI_MODEL_OPTIONS, normalizeOpenAIModel } from '../lib/deterministicAnalysis.ts';
 import { auth } from '../lib/firebase.ts';
 import { saveIntegrationSettings, updateUserProfile } from '../lib/firestoreService.ts';
 import type { WorkspaceTheme } from '../lib/theme.ts';
+import {
+  isApiUnavailableResponse,
+  isViteSessionToken,
+  viteConnectOpenAI,
+  viteDisconnectOpenAI,
+  viteGetOpenAIStatus,
+  viteTestOpenAI,
+  viteUpdateOpenAIModel,
+} from '../lib/viteFallbackEngine.ts';
 import type { IntegrationSettings, UserProfile } from '../types/carbonflow.ts';
 
 interface SettingsPageProps {
@@ -78,7 +88,7 @@ export function SettingsPage({
   // OpenAI state
   const [openaiKeyInput, setOpenaiKeyInput] = useState('');
   const [showKeyInput, setShowKeyInput] = useState(false);
-  const [openaiModel, setOpenaiModel] = useState(settings?.openaiModel || 'gpt-4o-mini');
+  const [openaiModel, setOpenaiModel] = useState(normalizeOpenAIModel(settings?.openaiModel));
   const [openaiStatus, setOpenaiStatus] = useState<{
     connected: boolean;
     maskedKey: string;
@@ -86,12 +96,26 @@ export function SettingsPage({
   }>({
     connected: Boolean(settings?.openaiConnected),
     maskedKey: settings?.openaiMaskedKey || '',
-    source: 'none',
+    source: settings?.openaiConnected ? 'user' : 'none',
   });
   const [openaiLoading, setOpenaiLoading] = useState(false);
   const [openaiMessage, setOpenaiMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(
     null,
   );
+
+  useEffect(() => {
+    if (!settings) return;
+    if (settings.openaiModel) {
+      setOpenaiModel(normalizeOpenAIModel(settings.openaiModel));
+    }
+    if (settings.openaiConnected && !openaiStatus.connected) {
+      setOpenaiStatus({
+        connected: true,
+        maskedKey: settings.openaiMaskedKey || '',
+        source: 'user',
+      });
+    }
+  }, [settings]);
 
   // Slack OAuth state
   const [slackConfigured, setSlackConfigured] = useState(true);
@@ -129,42 +153,74 @@ export function SettingsPage({
   const refreshServerIntegrations = async () => {
     try {
       const token = await getIdToken();
-      const [oaRes, slRes] = await Promise.all([
-        fetch('/api/integrations/openai/status', {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-        fetch('/api/oauth/slack/status', { credentials: 'include' }),
-      ]);
 
-      if (oaRes.ok) {
-        const oa = (await oaRes.json()) as {
-          connected: boolean;
-          maskedKey: string;
-          model: string;
-          source: string;
-        };
+      if (isViteSessionToken(token)) {
+        const localOa = viteGetOpenAIStatus(user.uid);
         setOpenaiStatus({
-          connected: oa.connected,
-          maskedKey: oa.maskedKey,
-          source: oa.source,
+          connected: localOa.connected,
+          maskedKey: localOa.maskedKey,
+          source: localOa.source,
         });
-        if (oa.model) setOpenaiModel(oa.model);
+        setOpenaiModel(normalizeOpenAIModel(localOa.model));
+      } else {
+        try {
+          const oaRes = await fetch('/api/integrations/openai/status', {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (oaRes.ok && !isApiUnavailableResponse(oaRes)) {
+            const oa = (await oaRes.json()) as {
+              connected: boolean;
+              maskedKey: string;
+              model: string;
+              source: string;
+            };
+            setOpenaiStatus({
+              connected: oa.connected,
+              maskedKey: oa.maskedKey,
+              source: oa.source,
+            });
+            if (oa.model) setOpenaiModel(normalizeOpenAIModel(oa.model));
+          } else {
+            const localOa = viteGetOpenAIStatus(user.uid);
+            setOpenaiStatus({
+              connected: localOa.connected,
+              maskedKey: localOa.maskedKey,
+              source: localOa.source,
+            });
+            setOpenaiModel(normalizeOpenAIModel(localOa.model));
+          }
+        } catch {
+          const localOa = viteGetOpenAIStatus(user.uid);
+          setOpenaiStatus({
+            connected: localOa.connected,
+            maskedKey: localOa.maskedKey,
+            source: localOa.source,
+          });
+          setOpenaiModel(normalizeOpenAIModel(localOa.model));
+        }
       }
 
-      if (slRes.ok) {
-        const sl = (await slRes.json()) as {
-          configured: boolean;
-          connected: boolean;
-          workspaceName: string;
-          channelName: string;
-        };
-        setSlackConfigured(sl.configured);
-        setSlackStatus({
-          connected: sl.connected,
-          workspaceName: sl.workspaceName,
-          channelName: sl.channelName,
-        });
-        onSlackStatusChange(sl.connected);
+      try {
+        const slRes = await fetch('/api/oauth/slack/status', { credentials: 'include' });
+        if (slRes.ok && !isApiUnavailableResponse(slRes)) {
+          const sl = (await slRes.json()) as {
+            configured: boolean;
+            connected: boolean;
+            workspaceName: string;
+            channelName: string;
+          };
+          setSlackConfigured(sl.configured);
+          setSlackStatus({
+            connected: sl.connected,
+            workspaceName: sl.workspaceName,
+            channelName: sl.channelName,
+          });
+          onSlackStatusChange(sl.connected);
+        } else {
+          setSlackConfigured(false);
+        }
+      } catch {
+        setSlackConfigured(false);
       }
     } catch {
       // Ignore transient load error
@@ -255,36 +311,65 @@ export function SettingsPage({
     setOpenaiLoading(true);
     try {
       const token = await getIdToken();
-      const resp = await fetch('/api/integrations/openai/connect', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ apiKey: openaiKeyInput, model: openaiModel }),
-      });
-      const data = (await resp.json()) as {
-        connected?: boolean;
-        maskedKey?: string;
-        model?: string;
-        error?: string;
-      };
-      if (!resp.ok || !data.connected) {
-        throw new Error(data.error || 'Unable to verify OpenAI API key.');
+      const normalizedModel = normalizeOpenAIModel(openaiModel);
+      let result: { connected?: boolean; maskedKey?: string; model?: string; source?: string };
+
+      if (isViteSessionToken(token)) {
+        result = await viteConnectOpenAI(user.uid, {
+          apiKey: openaiKeyInput,
+          model: normalizedModel,
+        });
+      } else {
+        let resp: Response | null = null;
+        try {
+          resp = await fetch('/api/integrations/openai/connect', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ apiKey: openaiKeyInput, model: normalizedModel }),
+          });
+        } catch {
+          resp = null;
+        }
+
+        if (!resp || isApiUnavailableResponse(resp)) {
+          result = await viteConnectOpenAI(user.uid, {
+            apiKey: openaiKeyInput,
+            model: normalizedModel,
+          });
+        } else {
+          const data = (await resp.json()) as {
+            connected?: boolean;
+            maskedKey?: string;
+            model?: string;
+            source?: string;
+            error?: string;
+          };
+          if (!resp.ok || !data.connected) {
+            throw new Error(data.error || 'Unable to verify OpenAI API key.');
+          }
+          result = data;
+        }
       }
 
       setOpenaiKeyInput('');
       setOpenaiStatus({
         connected: true,
-        maskedKey: data.maskedKey || '',
-        source: 'user',
+        maskedKey: result.maskedKey || '',
+        source: result.source || 'user',
       });
+      setOpenaiModel(normalizeOpenAIModel(result.model || normalizedModel));
       await saveIntegrationSettings(user.uid, {
         openaiConnected: true,
-        openaiMaskedKey: data.maskedKey || '',
-        openaiModel: data.model || openaiModel,
+        openaiMaskedKey: result.maskedKey || '',
+        openaiModel: normalizeOpenAIModel(result.model || normalizedModel),
       });
-      setOpenaiMessage({ type: 'ok', text: 'OpenAI API key verified and saved securely.' });
+      setOpenaiMessage({
+        type: 'ok',
+        text: 'OpenAI API key verified and saved to your account.',
+      });
     } catch (err) {
       setOpenaiMessage({
         type: 'err',
@@ -295,15 +380,73 @@ export function SettingsPage({
     }
   };
 
+  const handleModelChange = async (nextRawModel: string) => {
+    const nextModel = normalizeOpenAIModel(nextRawModel);
+    setOpenaiModel(nextModel);
+    if (!openaiStatus.connected) return;
+
+    setOpenaiMessage(null);
+    try {
+      const token = await getIdToken();
+      if (isViteSessionToken(token)) {
+        viteUpdateOpenAIModel(user.uid, nextModel);
+      } else {
+        try {
+          const resp = await fetch('/api/integrations/openai/model', {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ model: nextModel }),
+          });
+          if (isApiUnavailableResponse(resp)) {
+            viteUpdateOpenAIModel(user.uid, nextModel);
+          }
+        } catch {
+          viteUpdateOpenAIModel(user.uid, nextModel);
+        }
+      }
+      await saveIntegrationSettings(user.uid, { openaiModel: nextModel });
+      setOpenaiMessage({
+        type: 'ok',
+        text: `Active model switched to ${nextModel}.`,
+      });
+    } catch (err) {
+      setOpenaiMessage({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Unable to update model selection.',
+      });
+    }
+  };
+
   const handleTestOpenAI = async () => {
     setOpenaiMessage(null);
     setOpenaiLoading(true);
     try {
       const token = await getIdToken();
-      const resp = await fetch('/api/integrations/openai/test', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      if (isViteSessionToken(token)) {
+        const res = await viteTestOpenAI(user.uid);
+        setOpenaiMessage({ type: 'ok', text: res.message });
+        return;
+      }
+
+      let resp: Response | null = null;
+      try {
+        resp = await fetch('/api/integrations/openai/test', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch {
+        resp = null;
+      }
+
+      if (!resp || isApiUnavailableResponse(resp)) {
+        const res = await viteTestOpenAI(user.uid);
+        setOpenaiMessage({ type: 'ok', text: res.message });
+        return;
+      }
+
       const data = (await resp.json()) as { ok?: boolean; message?: string; error?: string };
       if (!resp.ok || !data.ok) throw new Error(data.error || 'Connection test failed.');
       setOpenaiMessage({ type: 'ok', text: data.message || 'Connection verified.' });
@@ -322,16 +465,27 @@ export function SettingsPage({
     setOpenaiLoading(true);
     try {
       const token = await getIdToken();
-      await fetch('/api/integrations/openai', {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      if (isViteSessionToken(token)) {
+        viteDisconnectOpenAI(user.uid);
+      } else {
+        try {
+          const resp = await fetch('/api/integrations/openai', {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (isApiUnavailableResponse(resp)) {
+            viteDisconnectOpenAI(user.uid);
+          }
+        } catch {
+          viteDisconnectOpenAI(user.uid);
+        }
+      }
       setOpenaiStatus({ connected: false, maskedKey: '', source: 'none' });
       await saveIntegrationSettings(user.uid, {
         openaiConnected: false,
         openaiMaskedKey: '',
       });
-      setOpenaiMessage({ type: 'ok', text: 'OpenAI API key removed.' });
+      setOpenaiMessage({ type: 'ok', text: 'OpenAI API key removed from your account.' });
     } finally {
       setOpenaiLoading(false);
     }
@@ -346,6 +500,9 @@ export function SettingsPage({
         credentials: 'include',
         headers: { Authorization: `Bearer ${token}` },
       });
+      if (isApiUnavailableResponse(resp)) {
+        throw new Error('Slack OAuth requires a running backend server.');
+      }
       const data = (await resp.json()) as { url?: string; error?: string };
       if (!resp.ok || !data.url) {
         throw new Error(data.error || 'Slack OAuth is not configured.');
@@ -381,10 +538,14 @@ export function SettingsPage({
 
   const handleDisconnectSlack = async () => {
     setSlackMessage(null);
-    await fetch('/api/oauth/slack/logout', {
-      method: 'POST',
-      credentials: 'include',
-    });
+    try {
+      await fetch('/api/oauth/slack/logout', {
+        method: 'POST',
+        credentials: 'include',
+      });
+    } catch {
+      // Ignore if backend unavailable
+    }
     setSlackStatus({ connected: false, workspaceName: '', channelName: '' });
     onSlackStatusChange(false);
     await saveIntegrationSettings(user.uid, {
@@ -431,6 +592,9 @@ export function SettingsPage({
           payload: { event: 'carbonflow.webhook_test', userEmail: user.email },
         }),
       });
+      if (isApiUnavailableResponse(resp)) {
+        throw new Error('Live webhook dispatch requires a backend server. Preferences are saved.');
+      }
       const data = (await resp.json()) as { ok?: boolean; error?: string };
       if (!resp.ok || !data.ok) throw new Error(data.error || 'Webhook test failed.');
       setMakeMessage({ type: 'ok', text: 'Test event delivered to Make.com webhook.' });
@@ -711,39 +875,58 @@ export function SettingsPage({
           )}
 
           {openaiStatus.connected ? (
-            <div className="p-4 rounded-xl glass-subtle flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#166534] dark:text-[#4ADE80] shrink-0" />
-                <div>
-                  <p className="text-xs font-medium text-[#111827] dark:text-[#ECFDF5]">
-                    API key stored on server
-                  </p>
-                  <p className="text-xs text-[#4B5563] dark:text-[#A7C4B5] mt-0.5 tabular-nums">
-                    {openaiStatus.maskedKey}
-                  </p>
+            <div className="p-4 rounded-xl glass-subtle space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-[#166534] dark:text-[#4ADE80] shrink-0" />
+                  <div>
+                    <p className="text-xs font-medium text-[#111827] dark:text-[#ECFDF5]">
+                      {openaiStatus.source === 'environment'
+                        ? 'Environment OpenAI key active'
+                        : 'Saved in account'}
+                    </p>
+                    <p className="text-xs text-[#4B5563] dark:text-[#A7C4B5] mt-0.5 tabular-nums">
+                      {openaiStatus.maskedKey}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleTestOpenAI}
-                  disabled={openaiLoading}
-                  className="px-3 py-1.5 text-xs font-medium text-[#111827] dark:text-[#ECFDF5] bg-white dark:bg-[#0B2216] border border-[#D4DDD1] dark:border-[#1E4D34] rounded-lg hover:bg-[#F3F4F6] dark:hover:bg-[#143624] disabled:opacity-50 cursor-pointer"
-                >
-                  {openaiLoading ? 'Testing...' : 'Test connection'}
-                </button>
-                {openaiStatus.source === 'user' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label="OpenAI model"
+                    value={openaiModel}
+                    onChange={(e) => void handleModelChange(e.target.value)}
+                    className="h-8 px-2.5 text-xs bg-white dark:bg-[#0B2216] text-[#111827] dark:text-[#ECFDF5] border border-[#D4DDD1] dark:border-[#1E4D34] rounded-lg focus:outline-none focus:border-[#166534] dark:focus:border-[#4ADE80]"
+                  >
+                    {OPENAI_MODEL_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
                   <button
                     type="button"
-                    onClick={handleDisconnectOpenAI}
+                    onClick={handleTestOpenAI}
                     disabled={openaiLoading}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#B91C1C] dark:text-[#FCA5A5] bg-white dark:bg-[#0B2216] border border-[#FECACA] dark:border-[#991B1B] rounded-lg hover:bg-[#FEF2F2] dark:hover:bg-[#3F1515]/50 cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-medium text-[#111827] dark:text-[#ECFDF5] bg-white dark:bg-[#0B2216] border border-[#D4DDD1] dark:border-[#1E4D34] rounded-lg hover:bg-[#F3F4F6] dark:hover:bg-[#143624] disabled:opacity-50 cursor-pointer"
                   >
-                    <Unplug className="w-3.5 h-3.5" />
-                    <span>Disconnect</span>
+                    {openaiLoading ? 'Testing...' : 'Test connection'}
                   </button>
-                )}
+                  {openaiStatus.source !== 'environment' && (
+                    <button
+                      type="button"
+                      onClick={handleDisconnectOpenAI}
+                      disabled={openaiLoading}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#B91C1C] dark:text-[#FCA5A5] bg-white dark:bg-[#0B2216] border border-[#FECACA] dark:border-[#991B1B] rounded-lg hover:bg-[#FEF2F2] dark:hover:bg-[#3F1515]/50 cursor-pointer"
+                    >
+                      <Unplug className="w-3.5 h-3.5" />
+                      <span>Remove key</span>
+                    </button>
+                  )}
+                </div>
               </div>
+              <p className="text-[11px] text-[#6B7280] dark:text-[#8FB8A2]">
+                This key remains stored in your account across sign-ins until you click Remove key.
+              </p>
             </div>
           ) : (
             <form onSubmit={handleConnectOpenAI} className="space-y-4">
@@ -780,15 +963,18 @@ export function SettingsPage({
                     onChange={(e) => setOpenaiModel(e.target.value)}
                     className={inputClass}
                   >
-                    <option value="gpt-4o-mini">gpt-4o-mini</option>
-                    <option value="gpt-4o">gpt-4o</option>
+                    {OPENAI_MODEL_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
 
               <div className="flex items-center justify-between gap-3">
                 <p className="text-[11px] text-[#6B7280] dark:text-[#8FB8A2]">
-                  Keys are verified and retained strictly on the backend server.
+                  Once verified, your API key stays saved in your account until you remove it.
                 </p>
                 <button
                   type="submit"

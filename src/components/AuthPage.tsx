@@ -11,6 +11,7 @@ import { ArrowLeft, Eye, EyeOff, Loader2, MailCheck, ShieldCheck } from 'lucide-
 import { AnimatePresence, motion } from 'motion/react';
 import { setLocalAuthSession, type LocalSessionUser } from '../lib/authSession.ts';
 import { auth, googleProvider } from '../lib/firebase.ts';
+import { isApiUnavailableResponse, viteLogin, viteRegister } from '../lib/viteFallbackEngine.ts';
 import { BrandMark } from './BrandMark.tsx';
 
 type AuthMode = 'signin' | 'signup' | 'reset';
@@ -102,20 +103,36 @@ export function AuthPage({
     setSubmitting(true);
     try {
       if (mode === 'signin') {
-        const loginResp = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: trimmedEmail, password }),
-        });
+        let loginResp: Response | null = null;
+        try {
+          loginResp = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: trimmedEmail, password }),
+          });
+        } catch {
+          loginResp = null;
+        }
 
-        if (loginResp.ok) {
+        if (loginResp && loginResp.ok) {
           const data = (await loginResp.json()) as { token: string; user: LocalSessionUser };
           setLocalAuthSession(data.token, data.user);
           onLocalSessionLogin(data.user);
           return;
         }
 
-        if (loginResp.status !== 404) {
+        if (!loginResp || isApiUnavailableResponse(loginResp)) {
+          const viteResult = await viteLogin(trimmedEmail, password);
+          if (viteResult.status === 'ok') {
+            setLocalAuthSession(viteResult.token, viteResult.user);
+            onLocalSessionLogin(viteResult.user);
+            return;
+          }
+          if (viteResult.status === 'invalid_password') {
+            setError('Incorrect email address or password.');
+            return;
+          }
+        } else {
           const errData = (await loginResp.json().catch(() => ({}))) as { error?: string };
           setError(errData.error || 'Incorrect email address or password.');
           return;
@@ -126,15 +143,36 @@ export function AuthPage({
           onVerifiedSuccess();
         }
       } else if (mode === 'signup') {
-        const regResp = await fetch('/api/auth/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        let regResp: Response | null = null;
+        try {
+          regResp = await fetch('/api/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email: trimmedEmail,
+              password,
+              displayName: fullName.trim().slice(0, 120),
+            }),
+          });
+        } catch {
+          regResp = null;
+        }
+
+        if (!regResp || isApiUnavailableResponse(regResp)) {
+          const reg = await viteRegister({
             email: trimmedEmail,
             password,
             displayName: fullName.trim().slice(0, 120),
-          }),
-        });
+          });
+          if (reg.ok === false) {
+            setError(reg.error);
+            return;
+          }
+          setLocalAuthSession(reg.token, reg.user);
+          onLocalSessionLogin(reg.user);
+          return;
+        }
+
         const regData = (await regResp.json().catch(() => ({}))) as {
           token?: string;
           user?: LocalSessionUser;

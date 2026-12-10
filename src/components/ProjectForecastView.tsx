@@ -13,6 +13,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { formatCredits, formatCurrencyUSD } from '../lib/financialEngine.ts';
 import { downloadProjectForecastPdf } from '../lib/pdfReport.ts';
+import { isApiUnavailableResponse } from '../lib/viteFallbackEngine.ts';
 import type { CarbonProject } from '../types/carbonflow.ts';
 import { AnimatedNumber } from './AnimatedNumber.tsx';
 
@@ -74,6 +75,9 @@ export function ProjectForecastView({
           projectUrl: window.location.origin,
         }),
       });
+      if (isApiUnavailableResponse(resp)) {
+        throw new Error('Slack messaging requires a backend server.');
+      }
       const data = (await resp.json()) as { error?: string; channelName?: string };
       if (!resp.ok) throw new Error(data.error || 'Unable to send Slack summary.');
       setSlackFeedback({

@@ -1,12 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeft, Loader2, Play, RotateCcw } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { auth } from '../lib/firebase.ts';
 import {
   saveConfirmedProjectForecast,
   saveProjectAnalysisError,
   saveProjectExtractedDraft,
   updateProjectDocumentRecord,
 } from '../lib/firestoreService.ts';
+import {
+  decodeViteSessionUid,
+  isApiUnavailableResponse,
+  isViteSessionToken,
+  viteDeleteParsedDoc,
+  viteRunAnalysis,
+} from '../lib/viteFallbackEngine.ts';
 import {
   DOCUMENT_CATEGORIES,
   type CarbonProject,
@@ -111,10 +119,26 @@ export function ProjectDetail({
   const handleRemoved = async (category: DocumentCategoryKey) => {
     setAnalysisError(null);
     const token = await getIdToken();
-    await fetch(`/api/documents/${encodeURIComponent(project.id)}/${encodeURIComponent(category)}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const browserUid = decodeViteSessionUid(token) || auth.currentUser?.uid || 'cf_local_user';
+
+    if (isViteSessionToken(token)) {
+      viteDeleteParsedDoc(browserUid, project.id, category);
+    } else {
+      try {
+        const resp = await fetch(
+          `/api/documents/${encodeURIComponent(project.id)}/${encodeURIComponent(category)}`,
+          {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${token}` },
+          },
+        );
+        if (isApiUnavailableResponse(resp)) {
+          viteDeleteParsedDoc(browserUid, project.id, category);
+        }
+      } catch {
+        viteDeleteParsedDoc(browserUid, project.id, category);
+      }
+    }
 
     const nextDocs = { ...(project.documents || {}) };
     delete nextDocs[category];
@@ -153,6 +177,8 @@ export function ProjectDetail({
     setAnalyzing(true);
     try {
       const token = await getIdToken();
+      const browserUid = decodeViteSessionUid(token) || auth.currentUser?.uid || 'cf_local_user';
+
       if (saveTimerRef.current !== null) {
         window.clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
@@ -164,27 +190,52 @@ export function ProjectDetail({
         });
       }
 
-      const resp = await fetch('/api/analyze', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
+      let draft: ExtractedDraft;
+      if (isViteSessionToken(token)) {
+        draft = await viteRunAnalysis({
+          uid: browserUid,
           projectId: project.id,
           projectName: project.name,
           manualRevenuePricing: manualPricing,
-        }),
-      });
+        });
+      } else {
+        let resp: Response | null = null;
+        try {
+          resp = await fetch('/api/analyze', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              projectId: project.id,
+              projectName: project.name,
+              manualRevenuePricing: manualPricing,
+            }),
+          });
+        } catch {
+          resp = null;
+        }
 
-      const data = (await resp.json()) as { draft?: ExtractedDraft; error?: string };
-      if (!resp.ok || !data.draft) {
-        throw new Error(data.error || 'Document analysis failed.');
+        if (!resp || isApiUnavailableResponse(resp)) {
+          draft = await viteRunAnalysis({
+            uid: browserUid,
+            projectId: project.id,
+            projectName: project.name,
+            manualRevenuePricing: manualPricing,
+          });
+        } else {
+          const data = (await resp.json()) as { draft?: ExtractedDraft; error?: string };
+          if (!resp.ok || !data.draft) {
+            throw new Error(data.error || 'Document analysis failed.');
+          }
+          draft = data.draft;
+        }
       }
 
       await saveProjectExtractedDraft({
         projectId: project.id,
-        extractedDraft: data.draft,
+        extractedDraft: draft,
       });
       setStage('review');
     } catch (err) {

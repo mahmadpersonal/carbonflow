@@ -162,7 +162,9 @@ function CarbonFlowApp() {
 
     void fetch('/api/oauth/slack/status', { credentials: 'include' })
       .then(async (slResp) => {
-        if (!slResp.ok) return;
+        if (!slResp.ok || !(slResp.headers.get('content-type') || '').includes('application/json')) {
+          return;
+        }
         const slData = (await slResp.json()) as { connected?: boolean };
         if (!cancelled) setSlackConnected(Boolean(slData.connected));
       })

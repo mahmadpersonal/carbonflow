@@ -20,17 +20,22 @@ import type {
   UploadedDocumentRecord,
 } from './src/types/carbonflow.ts';
 import {
+  deleteDbOpenAIKey,
   deleteDbProject,
+  getDbOpenAIKey,
   getDbProjectById,
   getDbWorkspaceBootstrap,
   insertDbProject,
   listDbProjects,
   registerDbCredential,
+  saveDbOpenAIKey,
+  updateDbOpenAIModel,
   updateDbProfile,
   updateDbProject,
   updateDbSettings,
   verifyDbCredential,
 } from './server/db.ts';
+import { normalizeOpenAIModel } from './src/lib/deterministicAnalysis.ts';
 import { analyzeProjectDocuments } from './server/analysisEngine.ts';
 import { parseUploadedBuffer, type ParsedDocumentContent } from './server/documentParser.ts';
 import {
@@ -58,13 +63,6 @@ interface AuthedRequest extends Request {
   user?: VerifiedUser;
 }
 
-interface StoredOpenAIConfig {
-  apiKey: string;
-  maskedKey: string;
-  model: string;
-  connected: boolean;
-}
-
 const VALID_CATEGORIES = new Set<DocumentCategoryKey>([
   'projectReports',
   'carbonData',
@@ -85,16 +83,14 @@ const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB per file
 const UPLOAD_ROOT = path.resolve(process.cwd(), '.carbonflow_uploads');
 fs.mkdirSync(UPLOAD_ROOT, { recursive: true });
 
-// Server-side in-memory stores (keys never leave the server)
+// Server-side in-memory caches (API keys are encrypted in SQLite via server/db.ts)
 const globalStores = globalThis as typeof globalThis & {
-  __cfOpenaiConfigs?: Map<string, StoredOpenAIConfig>;
   __cfAuthCache?: Map<string, { user: VerifiedUser; expiresAt: number }>;
   __cfParsedDocs?: Map<string, Map<DocumentCategoryKey, ParsedDocumentContent>>;
   __cfRateLimits?: Map<string, { count: number; resetAt: number }>;
   __cfSessionSecret?: string;
 };
 
-const openaiConfigs = (globalStores.__cfOpenaiConfigs ??= new Map());
 const authCache = (globalStores.__cfAuthCache ??= new Map());
 const parsedDocsStore = (globalStores.__cfParsedDocs ??= new Map());
 const rateLimits = (globalStores.__cfRateLimits ??= new Map());
@@ -620,7 +616,7 @@ app.patch('/api/workspace/settings', requireVerifiedAuth, (req: AuthedRequest, r
   const settings = updateDbSettings(uid, {
     ...(typeof body['openaiConnected'] === 'boolean' ? { openaiConnected: body['openaiConnected'] } : {}),
     ...(typeof body['openaiMaskedKey'] === 'string' ? { openaiMaskedKey: body['openaiMaskedKey'].slice(0, 64) } : {}),
-    ...(typeof body['openaiModel'] === 'string' ? { openaiModel: body['openaiModel'].slice(0, 64) } : {}),
+    ...(typeof body['openaiModel'] === 'string' ? { openaiModel: normalizeOpenAIModel(body['openaiModel']) } : {}),
     ...(typeof body['slackConnected'] === 'boolean' ? { slackConnected: body['slackConnected'] } : {}),
     ...(typeof body['slackWorkspaceName'] === 'string' ? { slackWorkspaceName: body['slackWorkspaceName'].slice(0, 160) } : {}),
     ...(typeof body['slackChannelName'] === 'string' ? { slackChannelName: body['slackChannelName'].slice(0, 120) } : {}),
@@ -880,17 +876,18 @@ app.post(
         return;
       }
 
-      const userOpenai = openaiConfigs.get(uid);
-      const activeApiKey = userOpenai?.connected
-        ? userOpenai.apiKey
-        : process.env['OPENAI_API_KEY'] || undefined;
+      const userOpenai = getDbOpenAIKey(uid);
+      const activeApiKey = userOpenai?.apiKey || process.env['OPENAI_API_KEY'] || undefined;
+      const activeModel =
+        userOpenai?.model ||
+        normalizeOpenAIModel(getDbWorkspaceBootstrap(uid, req.user!.email).settings.openaiModel);
 
       const draft = await analyzeProjectDocuments({
         projectName,
         docs,
         manualRevenuePricing,
         openaiApiKey: activeApiKey,
-        openaiModel: userOpenai?.model || 'gpt-4o-mini',
+        openaiModel: activeModel,
       });
 
       res.json({ draft });
@@ -909,8 +906,8 @@ app.post(
 // --- 4. OpenAI Integration Endpoints ---
 app.get('/api/integrations/openai/status', requireVerifiedAuth, (req: AuthedRequest, res: Response) => {
   const uid = req.user!.uid;
-  const userCfg = openaiConfigs.get(uid);
-  if (userCfg && userCfg.connected) {
+  const userCfg = getDbOpenAIKey(uid);
+  if (userCfg) {
     res.json({
       connected: true,
       maskedKey: userCfg.maskedKey,
@@ -922,16 +919,23 @@ app.get('/api/integrations/openai/status', requireVerifiedAuth, (req: AuthedRequ
 
   const envKey = process.env['OPENAI_API_KEY'];
   if (envKey && envKey.trim().length > 10) {
+    const ws = getDbWorkspaceBootstrap(uid, req.user!.email);
     res.json({
       connected: true,
       maskedKey: maskApiKey(envKey),
-      model: 'gpt-4o-mini',
+      model: normalizeOpenAIModel(ws.settings.openaiModel),
       source: 'environment',
     });
     return;
   }
 
-  res.json({ connected: false, maskedKey: '', model: 'gpt-4o-mini', source: 'none' });
+  const ws = getDbWorkspaceBootstrap(uid, req.user!.email);
+  res.json({
+    connected: false,
+    maskedKey: '',
+    model: normalizeOpenAIModel(ws.settings.openaiModel),
+    source: 'none',
+  });
 });
 
 app.post(
@@ -942,8 +946,7 @@ app.post(
     try {
       const uid = req.user!.uid;
       const apiKey = String(req.body?.apiKey || '').trim();
-      const rawModel = String(req.body?.model || 'gpt-4o-mini').trim();
-      const model = rawModel === 'gpt-4o' ? 'gpt-4o' : 'gpt-4o-mini';
+      const model = normalizeOpenAIModel(req.body?.model);
 
       if (!apiKey || !apiKey.startsWith('sk-')) {
         res.status(400).json({ error: 'Enter a valid OpenAI API key starting with "sk-".' });
@@ -954,9 +957,9 @@ app.post(
       await client.models.list();
 
       const maskedKey = maskApiKey(apiKey);
-      openaiConfigs.set(uid, { apiKey, maskedKey, model, connected: true });
+      const saved = saveDbOpenAIKey(uid, apiKey, maskedKey, model);
 
-      res.json({ connected: true, maskedKey, model });
+      res.json({ connected: true, maskedKey: saved.maskedKey, model: saved.model, source: 'user' });
     } catch (err) {
       res.status(400).json({
         error:
@@ -968,6 +971,18 @@ app.post(
   },
 );
 
+app.patch(
+  '/api/integrations/openai/model',
+  requireVerifiedAuth,
+  integrationLimiter,
+  (req: AuthedRequest, res: Response) => {
+    const uid = req.user!.uid;
+    const model = normalizeOpenAIModel(req.body?.model);
+    const updated = updateDbOpenAIModel(uid, model);
+    res.json({ ok: true, model: normalizeOpenAIModel(updated.openaiModel) });
+  },
+);
+
 app.post(
   '/api/integrations/openai/test',
   requireVerifiedAuth,
@@ -975,7 +990,7 @@ app.post(
   async (req: AuthedRequest, res: Response) => {
     try {
       const uid = req.user!.uid;
-      const userCfg = openaiConfigs.get(uid);
+      const userCfg = getDbOpenAIKey(uid);
       const activeKey = userCfg?.apiKey || process.env['OPENAI_API_KEY'] || '';
       if (!activeKey) {
         res.status(400).json({ error: 'No OpenAI API key is currently connected.' });
@@ -996,8 +1011,8 @@ app.post(
 
 app.delete('/api/integrations/openai', requireVerifiedAuth, (req: AuthedRequest, res: Response) => {
   const uid = req.user!.uid;
-  openaiConfigs.delete(uid);
-  res.json({ connected: false });
+  deleteDbOpenAIKey(uid);
+  res.json({ connected: false, maskedKey: '', source: 'none' });
 });
 
 // --- 5. Slack OAuth 2.0 Integration ---

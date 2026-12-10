@@ -1,6 +1,13 @@
 import { useRef, useState, type DragEvent } from 'react';
 import { CheckCircle2, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
 import { motion } from 'motion/react';
+import { auth } from '../lib/firebase.ts';
+import {
+  decodeViteSessionUid,
+  isApiUnavailableResponse,
+  isViteSessionToken,
+  viteUploadDocument,
+} from '../lib/viteFallbackEngine.ts';
 import type {
   DocumentCategoryKey,
   DocumentCategoryMeta,
@@ -76,6 +83,9 @@ export function DocumentCategoryCard({
         base64Data,
       }),
     });
+    if (isApiUnavailableResponse(resp)) {
+      throw new Error('__API_UNAVAILABLE__');
+    }
     const text = await resp.text();
     let data: (UploadedDocumentRecord & { error?: string }) | null = null;
     try {
@@ -115,6 +125,11 @@ export function DocumentCategoryCard({
       };
 
       xhr.onload = () => {
+        const contentType = (xhr.getResponseHeader('content-type') || '').toLowerCase();
+        if (xhr.status === 404 || xhr.status === 405 || !contentType.includes('application/json')) {
+          reject(new Error('__API_UNAVAILABLE__'));
+          return;
+        }
         try {
           const data = JSON.parse(xhr.responseText) as UploadedDocumentRecord & { error?: string };
           if (xhr.status >= 200 && xhr.status < 300) {
@@ -156,12 +171,51 @@ export function DocumentCategoryCard({
 
     try {
       const token = await getIdToken();
+      const browserUid = decodeViteSessionUid(token) || auth.currentUser?.uid || 'cf_local_user';
+
+      if (isViteSessionToken(token)) {
+        setProgress(55);
+        const uploadedRecord = await viteUploadDocument({
+          uid: browserUid,
+          projectId,
+          category: meta.key,
+          file,
+        });
+        setProgress(100);
+        await onUploaded(meta.key, uploadedRecord);
+        return;
+      }
+
       let uploadedRecord: UploadedDocumentRecord;
       try {
         uploadedRecord = await uploadViaMultipart(file, token);
       } catch (err) {
         if (err instanceof Error && err.message === '__MULTIPART_TRANSPORT_ERROR__') {
-          uploadedRecord = await uploadViaBase64Fallback(file, token);
+          try {
+            uploadedRecord = await uploadViaBase64Fallback(file, token);
+          } catch (fallbackErr) {
+            if (fallbackErr instanceof Error && fallbackErr.message === '__API_UNAVAILABLE__') {
+              setProgress(70);
+              uploadedRecord = await viteUploadDocument({
+                uid: browserUid,
+                projectId,
+                category: meta.key,
+                file,
+              });
+              setProgress(100);
+            } else {
+              throw fallbackErr;
+            }
+          }
+        } else if (err instanceof Error && err.message === '__API_UNAVAILABLE__') {
+          setProgress(70);
+          uploadedRecord = await viteUploadDocument({
+            uid: browserUid,
+            projectId,
+            category: meta.key,
+            file,
+          });
+          setProgress(100);
         } else {
           throw err;
         }
