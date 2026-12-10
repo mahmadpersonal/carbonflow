@@ -1,0 +1,190 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'companyName', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 160))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIntegrationSettings(data) {
+      return data.keys().hasAll(['uid', 'openaiConnected', 'slackConnected', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid',
+          'openaiConnected',
+          'openaiMaskedKey',
+          'openaiModel',
+          'slackConnected',
+          'slackWorkspaceName',
+          'slackChannelName',
+          'slackNotifyOnShortfall',
+          'makeWebhookUrl',
+          'makeNotifyOnAnalysis',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == request.auth.uid && data.uid.size() <= 128
+        && data.openaiConnected is bool
+        && (!('openaiMaskedKey' in data) || (data.openaiMaskedKey is string && data.openaiMaskedKey.size() <= 64))
+        && (!('openaiModel' in data) || (data.openaiModel is string && data.openaiModel.size() <= 64))
+        && data.slackConnected is bool
+        && (!('slackWorkspaceName' in data) || (data.slackWorkspaceName is string && data.slackWorkspaceName.size() <= 160))
+        && (!('slackChannelName' in data) || (data.slackChannelName is string && data.slackChannelName.size() <= 120))
+        && (!('slackNotifyOnShortfall' in data) || data.slackNotifyOnShortfall is bool)
+        && (!('makeWebhookUrl' in data) || (data.makeWebhookUrl is string && data.makeWebhookUrl.size() <= 500))
+        && (!('makeNotifyOnAnalysis' in data) || data.makeNotifyOnAnalysis is bool)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProjectStatus(status) {
+      return status in ['draft', 'documents_uploaded', 'pending_review', 'forecast_ready', 'analysis_failed'];
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'status', 'documents', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId',
+          'name',
+          'location',
+          'projectType',
+          'status',
+          'documents',
+          'manualRevenuePricing',
+          'extractedDraft',
+          'confirmedForecast',
+          'lastError',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && (!('location' in data) || (data.location is string && data.location.size() <= 160))
+        && (!('projectType' in data) || (data.projectType is string && data.projectType.size() <= 80))
+        && data.status is string && isValidProjectStatus(data.status)
+        && data.documents is map
+        && data.documents.keys().hasOnly([
+          'projectReports',
+          'carbonData',
+          'certificatesEvidence',
+          'revenuePricing',
+          'buyerAgreements'
+        ])
+        && (!('manualRevenuePricing' in data) || data.manualRevenuePricing is map)
+        && (!('extractedDraft' in data) || data.extractedDraft is map)
+        && (!('confirmedForecast' in data) || data.confirmedForecast is map)
+        && (!('lastError' in data) || (data.lastError is string && data.lastError.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. User Profiles (PII Isolated to Owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'companyName', 'updatedAt']);
+      allow delete: if false;
+
+      // 5. User Integration Settings Subcollection
+      match /settings/{settingId} {
+        allow get: if isValidId(userId) && isValidId(settingId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(settingId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidIntegrationSettings(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(settingId)
+          && isOwner(userId)
+          && isValidIntegrationSettings(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'openaiConnected',
+            'openaiMaskedKey',
+            'openaiModel',
+            'slackConnected',
+            'slackWorkspaceName',
+            'slackChannelName',
+            'slackNotifyOnShortfall',
+            'makeWebhookUrl',
+            'makeNotifyOnAnalysis',
+            'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+    }
+
+    // 6. Projects Collection (Strictly Scoped to Owner)
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(projectId)
+        && isSignedIn()
+        && isValidProject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId)
+        && isSignedIn()
+        && existing().ownerId == request.auth.uid
+        && isValidProject(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update Project Metadata
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'location', 'projectType', 'updatedAt']) ||
+          // Action: Update Documents or Manual Revenue & Pricing
+          incoming().diff(existing()).affectedKeys().hasOnly(['documents', 'manualRevenuePricing', 'status', 'lastError', 'updatedAt']) ||
+          // Action: Save Analysis Draft / Failure
+          incoming().diff(existing()).affectedKeys().hasOnly(['extractedDraft', 'status', 'lastError', 'updatedAt']) ||
+          // Action: Confirm Forecast
+          incoming().diff(existing()).affectedKeys().hasOnly(['confirmedForecast', 'extractedDraft', 'status', 'lastError', 'updatedAt'])
+        );
+      allow delete: if isValidId(projectId) && isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+  }
+}

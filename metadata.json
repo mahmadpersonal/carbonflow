@@ -1,0 +1,6 @@
+{
+  "name": "CarbonFlow",
+  "description": "Carbon credit forecasting, compliance intelligence, and financial risk management for project developers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

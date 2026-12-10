@@ -1,0 +1,170 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated CarbonFlow user account profile.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "companyName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "roleTitle": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "teamStatus": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "IntegrationSettings": {
+      "title": "IntegrationSettings",
+      "description": "Non-secret integration status and webhook configuration per user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "openaiConnected": {
+          "type": "boolean"
+        },
+        "openaiMaskedKey": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "openaiModel": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "slackConnected": {
+          "type": "boolean"
+        },
+        "slackWorkspaceName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "slackChannelName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "slackNotifyOnShortfall": {
+          "type": "boolean"
+        },
+        "makeWebhookUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "makeNotifyOnAnalysis": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "openaiConnected", "slackConnected", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Independent carbon credit forecasting project owned by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "projectType": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "documents_uploaded", "pending_review", "forecast_ready", "analysis_failed"]
+        },
+        "documents": {
+          "type": "object",
+          "description": "Metadata for the 5 permanent document categories."
+        },
+        "manualRevenuePricing": {
+          "type": "object",
+          "description": "Optional manual revenue & pricing entry."
+        },
+        "extractedDraft": {
+          "type": "object",
+          "description": "Extracted figures awaiting user confirmation."
+        },
+        "confirmedForecast": {
+          "type": "object",
+          "description": "Confirmed deterministic forecast metrics and corrective actions."
+        },
+        "lastError": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "status", "documents", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile isolated to owner."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/IntegrationSettings" },
+      "description": "User integration status & webhook preferences (no raw API secrets)."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Independent carbon credit forecasting projects strictly scoped by ownerId."
+    }
+  }
+}

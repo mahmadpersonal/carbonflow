@@ -1,0 +1,1122 @@
+# CARBONFLOW — PREMIUM COMMERCIAL SAAS APPLICATION
+
+## 1. Project objective
+
+Build a visually exceptional, commercially credible, modern, responsive SaaS website called **CarbonFlow**.
+
+CarbonFlow is an AI-powered carbon credit forecasting, compliance intelligence and financial risk management platform designed for businesses that develop and sell carbon credits.
+
+Its fundamental purpose is to help companies identify potential carbon credit delivery shortfalls and associated financial risks before they become actual business losses.
+
+This must look and feel like a professionally designed, commercially available software product, not a university project, an experimental AI application, a generic admin template or a demonstration website.
+
+The underlying business workflow is sophisticated, but the customer experience must remain exceptionally simple.
+
+**The guiding principle is: hide the complexity of the technology, not the functionality of the product.**
+
+---
+
+## 2. Visual references and design direction
+
+I am attaching several reference images of professionally designed websites and SaaS products sourced from legitimate design platforms and industry examples.
+
+Thoroughly analyse these images before designing CarbonFlow.
+
+Pay particular attention to:
+
+- Visual hierarchy
+- Typography
+- Colour combinations
+- Whitespace and spacing
+- Navigation structure
+- Dashboard composition
+- Card proportions
+- Layout consistency
+- Button design
+- Subtle gradients
+- Professional iconography
+- Responsive behaviour
+- Premium commercial presentation
+
+Use these images as the primary visual inspiration for the overall design language. Do not directly copy their branding, content or proprietary layouts. Create an original and distinctive identity for CarbonFlow that achieves a comparable level of visual quality.
+
+Do not fall back on generic AI-generated dashboard designs.
+
+The application should demonstrate the level of design sophistication associated with modern, professionally developed products such as Linear, Stripe, Vercel, Notion and other premium commercial SaaS platforms while maintaining its own unique visual identity.
+
+---
+
+## 3. Absolute design requirements
+
+The entire application must feel intentionally designed by an experienced product designer.
+
+### Visual characteristics
+
+- Premium and sophisticated
+- Minimalistic but not empty
+- Professionally structured
+- Visually engaging
+- Clean and modern
+- Dynamic and responsive
+- Commercially credible
+- Comfortable to use for extended periods
+- Consistent throughout the entire application
+
+Use a refined environmental and financial technology design language.
+
+Suggested colour direction:
+
+- Deep forest green
+- Dark charcoal
+- Warm off-white
+- Muted sage green
+- Restrained lime or vibrant green accents
+- Subtle neutral greys
+- Muted amber for warnings
+- Controlled red accents for genuine financial risks
+
+Treat these as a starting direction. The attached reference images should strongly influence the final design.
+
+Use exceptional typography with a clear distinction between headings, financial figures, navigation items, supporting text and secondary information.
+
+### Strictly avoid
+
+- Generic purple and blue AI gradients
+- Unnecessary glowing elements
+- Excessive rounded cards
+- Meaningless badges
+- Random decorative icons
+- Excessive glassmorphism
+- Unnecessary chatbots
+- Overused AI-themed illustrations
+- Excessive text
+- Unnecessary dashboard statistics
+- Cluttered sidebars
+- Multiple layers of navigation
+- Buttons without meaningful functionality
+- Generic stock illustrations
+- Artificial-looking placeholder information
+- Excessive use of the word AI
+- Repetitive headings and subtitles
+- Identical card layouts everywhere
+- Fake testimonials, customer logos or commercial success statistics
+
+Under no circumstances should the website resemble generic AI-generated design commonly described as AI slop.
+
+Every visual element must serve a meaningful functional or aesthetic purpose.
+
+---
+
+## 4. Understand the business problem
+
+Carbon credit companies develop environmental projects that reduce or remove greenhouse gas emissions.
+
+Examples include:
+
+- Reforestation
+- Methane capture
+- Renewable energy
+- Improved agricultural practices
+- Waste management
+- Forest conservation
+
+These projects may generate carbon credits that companies can sell to buyers.
+
+A company may enter into an agreement promising to deliver a specific number of carbon credits by a particular date.
+
+However, problems such as insufficient emission reductions, missing verification documents, incomplete monitoring records, inconsistent measurements or delayed certification can reduce the number of credits that the company expects to deliver.
+
+For example:
+
+A company has promised to deliver 10,000 carbon credits to a buyer.
+
+After reviewing its environmental records and supporting documents, only 4,000 credits are currently forecast to be deliverable.
+
+This creates a projected shortfall of 6,000 credits.
+
+If the contractual selling price is $20 per credit, the associated contract value at risk is $120,000.
+
+Without a system such as CarbonFlow, companies may identify these problems too late.
+
+CarbonFlow brings document analysis, compliance monitoring and financial forecasting together into a single intelligent workflow.
+
+The software helps businesses understand:
+
+- How many credits they expect to deliver.
+- How many credits they have promised to buyers.
+- Whether they face a projected delivery shortfall.
+- How much contractual revenue is potentially exposed.
+- What problems are contributing to that exposure.
+- What actions should be taken to address those problems.
+
+CarbonFlow is a forecasting and decision-support platform. It does not issue carbon credits, officially certify environmental projects or guarantee contractual revenue.
+
+---
+
+## 5. Core customer journey
+
+Design the entire website around the following simple customer journey:
+
+1. Sign in.
+2. Create a project.
+3. Upload project documents.
+4. Run the analysis.
+5. Review and confirm extracted information.
+6. View the project forecast.
+7. Understand financial exposure and corrective actions.
+8. Optionally share the forecast with the team.
+
+The customer must never feel that they are operating a complicated technical system.
+
+All complex processing must occur behind the scenes.
+
+Do not introduce additional stages, unnecessary forms or repeated confirmation screens unless genuinely required.
+
+---
+
+## 6. Website architecture and navigation
+
+Keep the primary application navigation limited to three main destinations:
+
+### Overview
+
+The main financial forecasting dashboard containing the combined company-level results and individual project forecasts.
+
+### Projects
+
+The workspace where users create projects, upload documents, manage existing project records and run analysis.
+
+### Settings
+
+Account configuration and external integrations.
+
+Use a refined sidebar or compact navigation bar, depending on which approach best suits the supplied design references.
+
+The navigation must feel natural, modern and uncluttered.
+
+Do not create separate navigation sections for:
+
+- Inputs
+- Outputs
+- Evidence processing
+- AI engine
+- Compliance engine
+- Financial engine
+- Analytics processing
+- Documents and certificates as separate modules
+- Corrective actions as an independent module
+- Automation management
+- Unnecessary reporting categories
+
+These functionalities should exist within the relevant project workflow, not as independent primary destinations.
+
+Use natural customer-facing language.
+
+For example:
+
+- Instead of Input Management, use Projects.
+- Instead of AI Processing Engine, use Analyse documents.
+- Instead of Output Generation, use View forecast.
+- Instead of Evidence Ingestion, use Upload documents.
+- Instead of Execute Forecast, use Run analysis.
+
+The software must communicate business outcomes, not technical architecture.
+
+---
+
+## 7. Landing page
+
+If a public-facing landing page is included, it should be visually exceptional, original and consistent with the application.
+
+Create a strong, concise headline communicating the product's actual value.
+
+Suggested headline:
+
+**Know your carbon revenue risk before it happens.**
+
+Suggested supporting copy:
+
+Forecast carbon credit delivery, identify compliance gaps and protect contracted revenue in one intelligent workspace.
+
+Primary action:
+
+**Get started**
+
+Secondary action:
+
+**See how it works**
+
+Use a premium environmental technology aesthetic inspired by the attached visual references.
+
+Consider a sophisticated product dashboard preview, environmental visual elements and subtle motion where appropriate.
+
+The landing page should contain only meaningful sections:
+
+- Hero section
+- The business problem
+- How CarbonFlow works
+- Core product capabilities
+- Final call to action
+
+Do not fabricate customer numbers, testimonials, awards, partner logos or financial performance claims.
+
+The actual application takes priority over marketing content. Do not spend excessive development effort on a landing page while leaving the software incomplete.
+
+---
+
+## 8. Authentication and account experience
+
+Provide a professional, straightforward authentication experience.
+
+Include:
+
+- Sign in
+- Account creation
+- Email address
+- Password
+- Password visibility toggle
+- Password recovery where supported
+- Appropriate validation
+- Helpful error messages
+- Session management
+- Sign out
+
+The login screen should feel premium, clean and consistent with the overall brand.
+
+Avoid unnecessary authentication complexity.
+
+After successful authentication, users must be redirected directly into the application overview.
+
+The application must not become stuck on the login screen, redirect repeatedly or display a blank screen.
+
+Authentication must be designed to work with real backend services and persistent user accounts.
+
+Do not rely on permanently hardcoded credentials, simulated authentication or insecure browser-based storage of sensitive credentials.
+
+If account services require external configuration, clearly distinguish between configured and unconfigured environments.
+
+---
+
+## 9. Main dashboard — Overview
+
+This is the most important page in CarbonFlow.
+
+The main dashboard must immediately communicate the company's carbon credit delivery position and associated financial exposure.
+
+Do not overcrowd this page.
+
+The dashboard must prominently display **only four primary business metrics**.
+
+### Metric 01: Forecast Credits
+
+The total number of carbon credits currently forecast to be deliverable.
+
+Unit: Credits
+
+### Metric 02: Buyer Commitments
+
+The total number of carbon credits the company has agreed to deliver to its buyers.
+
+Unit: Credits
+
+### Metric 03: Projected Shortfall
+
+The difference between committed credits and forecast deliverable credits, where commitments exceed the forecast.
+
+Formula:
+
+Projected Shortfall = Maximum of zero or Buyer Commitments minus Forecast Credits.
+
+Unit: Credits
+
+### Metric 04: Contract Value at Risk
+
+The estimated contractual revenue exposure associated with the projected delivery shortfall.
+
+For a straightforward single-price agreement:
+
+Contract Value at Risk = Projected Shortfall multiplied by Contractual Price per Credit.
+
+Unit: USD
+
+For projects containing multiple agreements, use the appropriate backend-calculated contractual exposure instead of applying an arbitrary average price.
+
+These four metrics represent the core purpose of the product.
+
+Do not add unnecessary KPI cards for total documents, AI confidence scores, badges, processing percentages, operational success rates or other secondary metrics.
+
+### Dashboard composition
+
+Create an exceptionally well-balanced dashboard with:
+
+- A concise page heading.
+- A prominent New project action.
+- Four beautifully designed financial metric cards.
+- A clear project-wise forecast section.
+- A restrained visual comparison of forecast credits versus buyer commitments, if useful.
+- Appropriate timestamps indicating when forecasts were last updated.
+
+Treat the financial figures as the primary visual focus.
+
+Use large, readable numbers and subtle supporting labels.
+
+Highlight financial exposure intelligently without making the entire dashboard unnecessarily alarming.
+
+---
+
+## 10. Project-wise and combined forecasting
+
+CarbonFlow must support multiple independent projects.
+
+The dashboard must display:
+
+1. The combined forecast across analysed projects.
+2. The specific forecasting results for each individual project.
+
+The project-wise view should use a beautifully designed, highly readable table or structured list.
+
+Suggested columns:
+
+- Project
+- Forecast Credits
+- Buyer Commitments
+- Projected Shortfall
+- Contract Value at Risk
+
+Each project should be selectable.
+
+Selecting a project opens its detailed forecast and supporting findings.
+
+Do not mix documents belonging to different projects.
+
+Do not use the surplus of one project to automatically cancel the deficit of another unless the underlying agreements explicitly permit it.
+
+Combined contract exposure should represent the sum of individual project exposures.
+
+Projects that have not yet been analysed should be clearly identified and should not silently contribute zero values to business calculations.
+
+---
+
+## 11. Project creation
+
+Provide a prominent New project button on the Overview and Projects pages.
+
+The project creation experience should be short and intuitive.
+
+Only request essential information, such as:
+
+- Project name
+- Location, if relevant
+- Project type, if relevant
+
+Do not force the customer to manually enter information that can reasonably be extracted from uploaded documents.
+
+Optional information should remain optional.
+
+After creating a project, take the user directly to its document-upload workspace.
+
+Do not introduce unnecessary multi-page onboarding.
+
+---
+
+## 12. The five permanent document categories
+
+This is a fundamental product requirement.
+
+Every project must have exactly five predefined document categories.
+
+The user must not manually create categories, name document types, assign technical classifications or decide how uploaded documents should be processed.
+
+Design these categories as elegant upload sections with clear descriptions, file types and upload status.
+
+### 01. Project Reports
+
+Description:
+
+Upload your environmental monitoring reports.
+
+Accepted formats:
+
+- PDF
+- DOCX
+
+Purpose:
+
+These documents contain information about project operations, environmental monitoring, reporting periods, observed performance and relevant operational issues.
+
+### 02. Carbon Data
+
+Description:
+
+Upload your emission reduction and measurement records.
+
+Accepted formats:
+
+- XLSX
+- CSV
+
+Purpose:
+
+These files contain quantitative records relating to emission reductions, carbon measurements and estimated credit generation.
+
+### 03. Certificates & Evidence
+
+Description:
+
+Upload supporting certificates and verification documents.
+
+Accepted formats:
+
+- PDF
+- JPG
+- PNG
+
+Purpose:
+
+These documents provide supporting evidence about project verification, monitoring activities and eligibility for carbon credit issuance or delivery.
+
+Use straightforward language. Do not force the customer to produce a special internal evidence report unless their actual business workflow requires one.
+
+### 04. Revenue & Pricing
+
+Description:
+
+Add expected carbon credits, selling prices and project costs.
+
+Accepted formats:
+
+- XLSX
+- CSV
+- Manual entry
+
+Purpose:
+
+This information establishes the project's commercial expectations.
+
+The manual-entry option should contain simple, clearly labelled fields:
+
+- Expected carbon credits
+- Expected selling price (USD per credit)
+- Estimated project costs (USD)
+
+Provide brief explanations through subtle help text where appropriate.
+
+Do not make the user enter the same information twice when it is already available in a spreadsheet.
+
+### 05. Buyer Agreements
+
+Description:
+
+Upload customer contracts and delivery commitments.
+
+Accepted formats:
+
+- PDF
+- DOCX
+
+Purpose:
+
+These agreements provide information about the buyer, committed credit quantities, contractual prices, delivery dates and relevant contractual obligations.
+
+---
+
+## 13. Document-upload experience
+
+The document-upload process must be exceptionally simple.
+
+Each category should display:
+
+- Category name
+- One short description
+- Accepted formats
+- Upload or drag-and-drop functionality
+- Uploaded filename
+- Upload progress
+- Upload status
+- Replace or remove action where appropriate
+
+Use the same visual structure across all five categories.
+
+Provide clear validation for incorrect file formats, upload failures and backend-supported file size limits.
+
+Retain successfully uploaded files if another upload fails.
+
+The application should support projects where a particular document is unavailable, allowing the system to identify missing evidence or incomplete information instead of forcing customers to upload fabricated documents.
+
+Where appropriate, display whether a document has been provided, is processing, requires attention or is missing.
+
+Once the user is ready, provide one primary action:
+
+**Run analysis**
+
+Do not create five separate processing buttons.
+
+Do not make users manually connect the five categories.
+
+Do not require users to understand how each category interacts with the financial engine.
+
+---
+
+## 14. Intelligent document analysis
+
+CarbonFlow must support an OpenAI-powered intelligent document analysis layer.
+
+When the user selects Run analysis, the system should process the available documents and structured records.
+
+The underlying processing workflow must support:
+
+### Document extraction
+
+- Reading PDF documents
+- Reading DOCX documents
+- Reading XLSX and CSV files
+- Extracting information from supporting images
+- Identifying project-related information
+- Extracting relevant numerical values
+- Extracting buyer commitments
+- Extracting contractual prices and dates
+- Extracting verification information
+
+### Compliance analysis
+
+Identify problems such as:
+
+- Missing certificates
+- Incomplete monitoring records
+- Inconsistent measurements
+- Missing verification evidence
+- Unsupported credit quantities
+- Reporting inconsistencies
+- Missing contractual information
+- Potential delivery delays
+
+### Cross-document analysis
+
+Compare information across the five categories.
+
+For example:
+
+- Compare the carbon data with the environmental monitoring report.
+- Compare expected credit delivery with buyer commitments.
+- Check whether the supporting evidence corresponds to the relevant project.
+- Identify conflicting prices or quantities.
+- Determine whether reported credit estimates have sufficient supporting information.
+
+The processing experience should remain simple and visually refined.
+
+Display meaningful progress states such as:
+
+- Reading documents
+- Checking project records
+- Reviewing buyer agreements
+- Preparing your forecast
+
+Do not show fake progress percentages or claim successful completion before the actual processing has finished.
+
+Provide an appropriate error and retry experience if the analysis fails.
+
+---
+
+## 15. Review and confirmation
+
+Before finalising a forecast, present the extracted information in one concise review step.
+
+The purpose of this step is to allow the user to verify important numbers, especially information extracted from unstructured documents.
+
+Show essential extracted fields such as:
+
+- Forecast deliverable credits
+- Committed credits
+- Contractual selling price
+- Relevant delivery date
+- Estimated project costs, where available
+
+Allow the customer to correct incorrectly extracted information.
+
+Clearly identify information that is missing, uncertain or conflicting.
+
+Where available, display the originating document or source reference.
+
+The system must never silently invent numbers when information cannot be extracted.
+
+Do not create a long technical report requiring the customer to understand AI reasoning.
+
+Provide one clear action:
+
+**Confirm & view forecast**
+
+Once confirmed, save the results and take the user directly to the project forecast.
+
+---
+
+## 16. Financial forecasting engine
+
+The AI analysis layer should identify and extract relevant information, but the financial calculations must be deterministic, transparent and consistent.
+
+Do not use arbitrary AI-generated financial figures.
+
+The financial engine should work with confirmed project data, buyer commitments and contractual pricing.
+
+For a simple project:
+
+Forecast Credits = Confirmed forecast deliverable credits.
+
+Buyer Commitments = Confirmed contracted credit quantity.
+
+Projected Shortfall = Maximum of zero or committed credits minus forecast credits.
+
+Contract Value at Risk = Projected Shortfall multiplied by the applicable contractual price per credit.
+
+Project costs may be retained as supporting financial information, but they must not incorrectly reduce the contract value at risk.
+
+Clearly distinguish between:
+
+- Originally expected credits
+- Currently forecast deliverable credits
+- Officially issued or verified credits
+- Contractually committed credits
+
+These concepts are not automatically interchangeable.
+
+Missing certificates or incomplete records must not result in fabricated numerical deductions. Quantified adjustments should follow supported project information and the actual calculation methodology.
+
+Where the available data is insufficient to calculate a reliable forecast, display that the forecast is incomplete or pending review.
+
+Never treat unknown values as confirmed zeros.
+
+---
+
+## 17. Mandatory functional test scenario
+
+The website and processing workflow must be capable of supporting the following test scenario when the appropriate five test documents are uploaded.
+
+Project: Cedar Valley Methane Recovery
+
+Forecast deliverable credits: 4,000
+
+Buyer commitment: 10,000 credits
+
+Contractual selling price: $20 per credit
+
+Estimated project costs: $25,000
+
+Expected final dashboard:
+
+- Forecast Credits: 4,000
+- Buyer Commitments: 10,000
+- Projected Shortfall: 6,000
+- Contract Value at Risk: $120,000
+
+The application must calculate these results from the actual confirmed document information.
+
+Under no circumstances should these values be hardcoded into the production dashboard.
+
+This is an acceptance-test scenario, not preloaded customer data.
+
+The software must work equally well with other project names, quantities, prices and financial scenarios.
+
+For example, if forecast credits exceed the agreed commitment, the shortfall and associated contract exposure should be zero.
+
+---
+
+## 18. Project forecast and corrective actions
+
+When the user opens an individual project, display the same four primary metrics.
+
+Below these figures, provide a concise findings section that explains the important problems contributing to the forecast.
+
+Each identified issue should contain:
+
+- A clear issue title
+- A short explanation
+- Its effect on the project
+- A recommended corrective action
+- An associated source document, where available
+
+Example:
+
+Issue: Incomplete verification records
+
+Explanation: Supporting verification records are incomplete for part of the reported emission reductions.
+
+Recommended action: Obtain the missing verification documentation and submit it for review.
+
+Use simple business language.
+
+Corrective actions should be presented as expandable rows or a compact structured list.
+
+Do not create a complicated compliance management dashboard.
+
+The objective is to tell decision-makers what is wrong and what they can do about it.
+
+Where a financial impact cannot be reliably attributed to an individual issue, do not invent an issue-specific monetary figure.
+
+---
+
+## 19. Forecast reporting
+
+Provide a straightforward option to download an individual project's forecast as a professionally formatted PDF report.
+
+The report should contain:
+
+- CarbonFlow branding
+- Project identification
+- Forecast date
+- The four primary metrics
+- Important identified issues
+- Recommended corrective actions
+- Relevant assumptions or incomplete information
+
+Keep the report visually consistent with the main application.
+
+It should be suitable for sharing with management, project teams or relevant business stakeholders.
+
+Do not create an unnecessarily long or heavily technical document.
+
+---
+
+## 20. Settings and integrations
+
+Keep all configuration and external integrations within the Settings page.
+
+Use beautifully designed, compact integration sections.
+
+### Account settings
+
+Include essential account information and security-related actions.
+
+### OpenAI integration
+
+Provide an OpenAI integration section containing:
+
+- An API key entry field
+- Secure credential-handling behaviour
+- Save or Connect action
+- Connection status
+- Test connection action
+- Appropriate error messages
+
+Once an API key has been saved, display a masked representation instead of revealing the full key.
+
+OpenAI credentials must be handled securely by the backend.
+
+Never embed private API keys inside publicly accessible website source code.
+
+Do not display OpenAI as connected unless a genuine connection has been successfully established.
+
+### Slack integration
+
+Provide a simple Connect Slack button.
+
+The intended experience is:
+
+1. The user selects Connect Slack.
+2. The user is redirected to the legitimate Slack authorization experience.
+3. The user authorizes the relevant workspace and channel.
+4. CarbonFlow displays the confirmed connection.
+5. The user can share a forecast or enable supported notification behaviour.
+
+Slack integration should support sending concise project forecast summaries and risk alerts where configured and authorized.
+
+A notification may contain:
+
+- Project name
+- Forecast credits
+- Buyer commitments
+- Projected shortfall
+- Contract value at risk
+- A link to the relevant project
+
+External notifications must not be sent before the user has connected the integration and authorized the relevant behaviour.
+
+Do not simulate successful OAuth authentication.
+
+### Database integration
+
+The application must support a real persistent database.
+
+The database should ultimately preserve:
+
+- User accounts
+- Project information
+- Uploaded document records
+- Extracted information
+- Confirmed forecasts
+- Identified issues
+- Corrective actions
+- Integration settings
+
+Uploaded files and credentials must be handled securely.
+
+Customers must only be able to access their authorized project information.
+
+The application should be compatible with a future Supabase-backed implementation or an existing server-managed database.
+
+Do not use browser storage as a substitute for a commercial database.
+
+### Make.com compatibility
+
+Where applicable, maintain a clean integration architecture that allows future Make.com webhook-based workflows.
+
+This may support external automation when an analysis is completed or a significant credit shortfall is detected.
+
+Do not create a separate Make.com dashboard or unnecessarily complicate the customer's experience.
+
+---
+
+## 21. Empty states and production behaviour
+
+The application must start with a clean workspace when a new customer creates an account.
+
+Do not preload fictional projects, fake financial records or arbitrary analytics into the user's account.
+
+When no projects exist, show a polished and helpful empty state.
+
+Suggested text:
+
+**Start your first project.**
+
+Upload your project documents to generate your first carbon credit forecast.
+
+Primary action:
+
+**Create project**
+
+When no forecast exists, use a meaningful unavailable state rather than displaying fabricated financial figures.
+
+Provide intentional designs for:
+
+- Empty project lists
+- Missing documents
+- Analysis in progress
+- Analysis completed
+- Analysis failed
+- Unconfigured integrations
+- Network failures
+- Expired authentication sessions
+- Unavailable forecasting information
+
+These states should look as professionally designed as the completed dashboard.
+
+---
+
+## 22. Animations, motion and dynamism
+
+The application must feel exceptionally smooth and responsive.
+
+Use animation deliberately to elevate the overall experience.
+
+Consider:
+
+- Smooth page transitions
+- Refined card entrance animations
+- Subtle number transitions when financial results update
+- Responsive button interaction
+- Animated upload progress
+- Smooth expandable sections
+- Elegant chart transitions
+- Premium hover effects
+- Subtle navigation transitions
+- Refined loading skeletons
+- Smooth modal transitions
+- Clear success feedback
+- Carefully designed microinteractions
+
+Animations should communicate responsiveness and state changes.
+
+Use restrained, professional motion inspired by high-end commercial SaaS products.
+
+Avoid excessive movement, distracting bouncing effects, continuous animations, unnecessary parallax and gimmicky transitions.
+
+Do not animate financial values in ways that make them misleading.
+
+Support reduced-motion preferences.
+
+Performance and usability must take priority over decorative animation.
+
+The entire website should feel cohesive, dynamic and polished.
+
+---
+
+## 23. Microcopy and customer-facing language
+
+Use concise, natural, commercially appropriate English.
+
+Avoid technical jargon wherever possible.
+
+Do not write long explanations beneath every heading.
+
+Use brief and useful guidance only when it improves understanding.
+
+Recommended terminology:
+
+- Overview
+- Projects
+- Settings
+- New project
+- Upload documents
+- Run analysis
+- Review findings
+- View forecast
+- Download report
+- Connect Slack
+- Projected shortfall
+- Contract value at risk
+- Recommended actions
+
+Avoid unnecessary terminology such as:
+
+- Data ingestion pipeline
+- AI orchestration engine
+- Input processing module
+- Output synthesis
+- Evidence reconciliation subsystem
+- Financial computation pipeline
+
+These technical processes may exist internally but should not dominate the customer's experience.
+
+The website must appear to have been written by an experienced product team rather than an AI language model.
+
+---
+
+## 24. Responsiveness and accessibility
+
+The application must work beautifully across:
+
+- Desktop computers
+- Laptops
+- Tablets
+- Mobile devices
+
+Prioritize a highly polished desktop dashboard while carefully adapting the experience to smaller screens.
+
+Ensure:
+
+- Consistent spacing
+- Readable typography
+- Appropriate contrast
+- Keyboard accessibility
+- Visible focus states
+- Comfortable interaction targets
+- Responsive financial cards
+- Accessible forms
+- Clear error messages
+- Proper mobile navigation
+- No accidental horizontal overflow
+- No overlapping elements
+- No clipped financial figures
+
+The mobile experience should feel intentionally designed rather than simply compressed.
+
+---
+
+## 25. Technical implementation and source code
+
+Produce complete, clean, modular and independently maintainable source code.
+
+Prefer a modern React, TypeScript and Vite-based architecture compatible with GitHub and Vercel deployment.
+
+Include all necessary project files, dependencies, configuration and build scripts.
+
+Provide:
+
+- Complete source code
+- Reusable components
+- Consistent styling and design tokens
+- Clearly structured project files
+- Authentication service integration points
+- Document upload service integration points
+- Forecasting service integration points
+- Database integration points
+- OpenAI integration points
+- Slack integration points
+- Environment variable examples
+- Vite configuration
+- Vercel configuration where necessary
+- Clear build and deployment instructions
+
+Keep service connections modular so that the processing engine, database and external integrations can subsequently be connected or replaced without redesigning the entire application.
+
+Separate presentation logic from financial calculations and external service communication.
+
+Do not invent undocumented backend endpoints and then claim they are connected.
+
+If backend services are not yet supplied, provide clearly documented integration contracts and distinguish unavailable services from functioning ones.
+
+Do not expose private API keys, database credentials, OAuth client secrets or other sensitive information in the website source.
+
+The project must support a standard production build without unnecessary dependency conflicts or broken package imports.
+
+---
+
+## 26. Quality assurance and acceptance requirements
+
+Before considering the website complete, verify all relevant customer journeys.
+
+Test:
+
+- Opening the website
+- Signing in
+- Redirecting into the application
+- Retaining an authenticated session
+- Creating a project
+- Uploading each of the five document categories
+- Rejecting unsupported file formats
+- Handling missing documents
+- Using manual Revenue & Pricing fields
+- Running analysis
+- Handling processing failures
+- Reviewing extracted values
+- Correcting extracted information
+- Viewing a project forecast
+- Displaying multiple independent projects
+- Calculating combined financial exposure
+- Handling sufficient credit supply
+- Handling insufficient credit supply
+- Replacing uploaded files
+- Downloading a forecast report
+- Configuring integrations
+- Signing out
+- Desktop and mobile responsiveness
+- Production build compatibility
+
+The 6,000-credit shortfall scenario must be used as a key acceptance test once the actual processing services are connected.
+
+Never describe a functionality as fully operational if it is only visually represented or awaiting backend integration.
+
+No primary button should be decorative or lead to a non-functional placeholder.
+
+Check for visual inconsistencies, broken layouts, missing loading states and incorrect calculations.
+
+---
+
+## 27. Final development priorities
+
+Follow this order of priority:
+
+1. Exceptional and original visual design.
+2. A reliable and intuitive customer journey.
+3. Simple project creation and document uploading.
+4. Correctly structured forecasting and financial presentation.
+5. Clear integration architecture.
+6. Responsive behaviour and accessibility.
+7. Premium motion and microinteractions.
+8. Thorough testing and production compatibility.
+
+Do not sacrifice the central workflow for additional features.
+
+Do not unnecessarily expand the scope.
+
+Do not build functionality merely because it looks impressive.
+
+Every feature must contribute directly to CarbonFlow's business objective.
+
+The finished product should communicate the sophistication of an advanced financial intelligence platform while remaining simple enough for a customer with no technical background to use comfortably.
+
+**Build CarbonFlow as a premium, original, commercially credible software product that a real carbon credit company would confidently use to understand its future delivery commitments and financial risks.**
+
+Use the attached visual references seriously. Pay exceptional attention to craftsmanship, usability, typography, visual balance, responsiveness and functional completeness.
+
+Do not settle for an ordinary AI-generated website.
+
+Make it feel like a real product designed by an exceptional professional software team.
